@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Momentique — Make moments last</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&family=Smokum&family=Rye&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+          display: ['Inter', 'Pretendard', '-apple-system', 'sans-serif'],
+          mono: ['JetBrains Mono', 'SF Mono', 'monospace'],
+          vintage: ['Smokum', 'Rye', 'serif'],
+        },
+        colors: {
+          surface: '#ffffff',
+          subtle:  '#fbfbfd',
+          card:    '#f5f5f7',
+          warm:    '#f8f6f1',
+          line:    '#d2d2d7',
+          ink: { 50:'#f5f5f7', 100:'#e8e8ed', 200:'#d2d2d7', 400:'#86868b', 500:'#6e6e73', 700:'#424245', 900:'#1d1d1f' },
+          mocha:   '#3d2820',
+          taupe:   '#bdaf9c',
+        },
+      },
+    },
+  };
+</script>
+<style>
+  html { scroll-behavior: smooth; }
+  html, body { background: #ffffff; }
+  body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: #1d1d1f;
+    min-height: 100vh;
+    letter-spacing: -0.011em;
+  }
+  .display { font-family: 'Pretendard', -apple-system, 'SF Pro Display', 'Inter', sans-serif; letter-spacing: -0.04em; }
+  .mono { font-family: 'JetBrains Mono', 'SF Mono', monospace; letter-spacing: 0; }
+  .vintage { font-family: 'Smokum', 'Rye', serif; letter-spacing: 0.02em; }
+
+  /* ── Screens ─────────────────────────────────────────── */
+  .screen { display: none; }
+  .screen.active { display: block; animation: screenIn .55s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes screenIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.995); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ── Webcam ──────────────────────────────────────────── */
+  #video { transform: scaleX(-1); }
+  .grayscale-on { filter: grayscale(1) contrast(1.05); }
+
+  /* ── Slot ────────────────────────────────────────────── */
+  .slot {
+    aspect-ratio: 4/3;
+    background: #f5f5f7;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    border: 1.5px dashed #d2d2d7;
+    transition: border-color .2s, background .2s, transform .2s;
+  }
+  .slot:hover { transform: translateY(-2px); }
+  .slot.filled { border-style: solid; border-color: transparent; background: #1d1d1f; }
+  .slot img { width: 100%; height: 100%; object-fit: cover; transition: filter .2s; }
+
+  /* ── Shoot button ────────────────────────────────────── */
+  .shoot-btn {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: #1d1d1f;
+    border: 4px solid #ffffff;
+    box-shadow: 0 0 0 2px #1d1d1f, 0 8px 24px rgba(0,0,0,0.12);
+    transition: transform .12s ease;
+    cursor: pointer; position: relative;
+  }
+  .shoot-btn::before {
+    content: ''; position: absolute; inset: 0;
+    border-radius: 50%; background: #ffffff;
+    transform: scale(0.85);
+    transition: transform .12s ease;
+  }
+  .shoot-btn:hover { transform: scale(1.04); }
+  .shoot-btn:hover::before { transform: scale(0.78); }
+  .shoot-btn:active { transform: scale(0.96); }
+  .shoot-btn:disabled { background: #d2d2d7; box-shadow: 0 0 0 2px #d2d2d7; cursor: not-allowed; }
+  .shoot-btn:disabled::before { background: #f5f5f7; }
+
+  /* ── Segmented ───────────────────────────────────────── */
+  .segmented {
+    display: inline-flex;
+    background: #f5f5f7;
+    border-radius: 999px;
+    padding: 3px; position: relative;
+  }
+  .segmented .segment {
+    padding: 7px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 500;
+    color: #6e6e73; cursor: pointer;
+    transition: color .2s;
+    background: transparent; border: none; z-index: 2; white-space: nowrap;
+  }
+  .segmented .segment.active { color: #1d1d1f; }
+  .segmented .indicator {
+    position: absolute; top: 3px; bottom: 3px;
+    background: #ffffff; border-radius: 999px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    transition: left .3s cubic-bezier(.32,.72,0,1), width .3s cubic-bezier(.32,.72,0,1);
+    z-index: 1;
+  }
+
+  /* ── Countdown ───────────────────────────────────────── */
+  .countdown {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: clamp(140px, 22vw, 260px);
+    font-weight: 700; line-height: 1;
+    color: #ffffff; letter-spacing: -0.04em;
+    animation: pop .9s ease;
+  }
+  @keyframes pop {
+    0% { transform: scale(0.5); opacity: 0; }
+    20% { transform: scale(1.1); opacity: 1; }
+    80% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0.95); opacity: 0; }
+  }
+
+  .flash { position: fixed; inset: 0; background: white; opacity: 0; pointer-events: none; z-index: 60; transition: opacity .08s; }
+  .flash.on { opacity: 1; }
+
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.5; } }
+
+  @keyframes slideOut { from { transform: translateY(-110%); } to { transform: translateY(0%); } }
+  .deliver-anim { animation: slideOut 2.6s cubic-bezier(.25,1,.5,1) forwards; }
+
+  /* ── Swatches ────────────────────────────────────────── */
+  .swatch {
+    width: 40px; height: 56px;
+    border-radius: 8px;
+    border: 1.5px solid #e8e8ed;
+    cursor: pointer;
+    transition: transform .15s, border-color .15s;
+    flex-shrink: 0; position: relative; overflow: hidden;
+  }
+  .swatch:hover { transform: translateY(-2px); }
+  .swatch.active { border-color: #1d1d1f; border-width: 2.5px; transform: translateY(-2px); }
+  .swatch-label {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    font-size: 5px; text-align: center; padding: 1px; line-height: 1;
+  }
+
+  /* ── Color chip ──────────────────────────────────────── */
+  .color-chip {
+    width: 28px; height: 28px; border-radius: 50%;
+    cursor: pointer;
+    border: 1.5px solid #e8e8ed;
+    transition: transform .15s, border-color .15s;
+    position: relative; flex-shrink: 0;
+  }
+  .color-chip:hover { transform: scale(1.08); }
+  .color-chip.active { border-color: #1d1d1f; border-width: 2.5px; }
+  .color-chip.active::after {
+    content: ''; position: absolute; inset: 4px;
+    border-radius: 50%; border: 2px solid #ffffff;
+  }
+
+  .color-picker-btn {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1.5px dashed #d2d2d7;
+    background: conic-gradient(from 0deg, #ff0080, #ff8c00, #ffd700, #00ff00, #00bfff, #8a2be2, #ff0080);
+    cursor: pointer; flex-shrink: 0; position: relative; overflow: hidden;
+  }
+  .color-picker-btn input[type="color"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; border: none; padding: 0;
+  }
+
+  @media print {
+    body * { visibility: hidden; }
+    #print-area, #print-area * { visibility: visible; }
+    #print-area { position: absolute; inset: 0; }
+  }
+
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* ── Mode card ───────────────────────────────────────── */
+  .mode-card {
+    transition: transform .35s cubic-bezier(.32,.72,0,1), border-color .25s, background .25s;
+    border: 1.5px solid #e8e8ed;
+    border-radius: 24px;
+    background: #ffffff;
+    cursor: pointer; text-align: left;
+    position: relative; overflow: hidden;
+  }
+  .mode-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(800px circle at var(--mx,50%) var(--my,50%), rgba(0,0,0,0.04), transparent 40%);
+    opacity: 0; transition: opacity .3s;
+    pointer-events: none;
+  }
+  .mode-card:hover { transform: translateY(-6px); border-color: #1d1d1f; }
+  .mode-card:hover::before { opacity: 1; }
+  .mode-card .icon-wrap { transition: transform .35s cubic-bezier(.32,.72,0,1); }
+  .mode-card:hover .icon-wrap { transform: scale(1.08) rotate(-3deg); }
+
+  /* ── Crop modal ─────────────────────────────────────── */
+  .crop-viewport {
+    width: 100%; aspect-ratio: 4/3;
+    overflow: hidden; position: relative;
+    background: #1d1d1f; border-radius: 16px;
+    cursor: grab; user-select: none; touch-action: none;
+  }
+  .crop-viewport:active { cursor: grabbing; }
+  .crop-viewport img { position: absolute; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; max-width: none; }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; height: 24px; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #e8e8ed; border-radius: 999px; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px;
+    background: #ffffff; border: 1px solid #d2d2d7;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    border-radius: 50%; margin-top: -7px;
+  }
+  input[type="text"]:focus, input[type="email"]:focus, textarea:focus { outline: 2px solid #1d1d1f; outline-offset: -1px; }
+
+  /* ── Reveal ──────────────────────────────────────────── */
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
+  .reveal.is-visible { opacity: 1; transform: none; }
+  .reveal[data-delay="100"] { transition-delay: .1s; }
+  .reveal[data-delay="200"] { transition-delay: .2s; }
+  .reveal[data-delay="300"] { transition-delay: .3s; }
+  .reveal[data-delay="400"] { transition-delay: .4s; }
+  .reveal[data-delay="500"] { transition-delay: .5s; }
+
+  /* Hero word stagger */
+  .hero-word {
+    display: inline-block; opacity: 0; transform: translateY(40%);
+    animation: wordIn 1s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes wordIn { to { opacity: 1; transform: none; } }
+
+  /* ── Strip thumb ─────────────────────────────────────── */
+  .strip-thumb { aspect-ratio: 4/3; background: #1d1d1f; border-radius: 3px; overflow: hidden; position: relative; }
+  .strip-thumb.empty { background: rgba(0,0,0,0.06); }
+  .strip-thumb img { width: 100%; height: 100%; object-fit: cover; transition: filter .2s; }
+
+  .hairline { box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08); }
+
+  /* ── Marquee ─────────────────────────────────────────── */
+  .marquee { display: flex; gap: 1rem; width: max-content; animation: marquee 60s linear infinite; }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  .marquee-pause:hover .marquee { animation-play-state: paused; }
+
+  /* ── FAQ accordion ───────────────────────────────────── */
+  details.faq summary { list-style: none; cursor: pointer; }
+  details.faq summary::-webkit-details-marker { display: none; }
+  details.faq[open] .faq-icon { transform: rotate(45deg); }
+  .faq-icon { transition: transform .3s ease; }
+  details.faq .faq-body {
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: max-height .35s ease, opacity .3s ease, padding-top .3s ease, padding-bottom .3s ease;
+  }
+  details.faq[open] .faq-body {
+    max-height: 360px;
+    opacity: 1;
+  }
+
+  /* ── Underline link ──────────────────────────────────── */
+  .nav-link { position: relative; }
+  .nav-link::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -2px;
+    height: 1px; background: currentColor;
+    transform: scaleX(0); transform-origin: right;
+    transition: transform .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .nav-link:hover::after { transform: scaleX(1); transform-origin: left; }
+
+  /* Gradient halo for hero (subtle) */
+  .halo {
+    position: absolute; inset: -20% -10% auto -10%;
+    height: 90%;
+    background: radial-gradient(ellipse at 50% 0%, rgba(61,40,32,0.08), transparent 60%);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* Big-button hover arrow */
+  .btn-arrow .arrow { transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+  .btn-arrow:hover .arrow { transform: translateX(4px); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="fixed top-0 inset-x-0 z-30 backdrop-blur-xl bg-white/75 border-b border-ink-100">
+  <div class="max-w-6xl mx-auto px-6 h-12 flex items-center justify-between">
+    <a href="#top" class="flex items-center gap-2 nav-go-home">
+      <span class="vintage text-[18px]">Momentique</span>
+    </a>
+    <nav class="hidden sm:flex items-center gap-7 text-[12px] mono uppercase tracking-widest text-ink-500">
+      <a href="#about"   data-anchor="about"   class="nav-link nav-anchor hover:text-ink-900 transition">소개</a>
+      <a href="#how"     data-anchor="how"     class="nav-link nav-anchor hover:text-ink-900 transition">사용법</a>
+      <a href="#faq"     data-anchor="faq"     class="nav-link nav-anchor hover:text-ink-900 transition">FAQ</a>
+      <a href="#contact" data-anchor="contact" class="nav-link nav-anchor hover:text-ink-900 transition">문의</a>
+    </nav>
+    <button id="restart-top" class="hidden text-[11px] mono uppercase tracking-widest text-ink-500 hover:text-ink-900 transition">처음으로</button>
+  </div>
+</header>
+
+<main class="pt-12">
+
+  <!-- ╔════ 1. LANDING ════════════════════════════════════════ -->
+  <section id="screen-landing" class="screen active">
+
+    <!-- 1a. HERO -->
+    <section id="top" class="relative overflow-hidden">
+      <div class="halo"></div>
+      <div class="max-w-6xl mx-auto px-6 pt-24 pb-20 lg:pt-32 lg:pb-32 text-center relative">
+        <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-6 reveal">Seoul · Est. 2026</p>
+        <h1 class="display text-[60px] sm:text-[88px] lg:text-[120px] font-bold leading-[0.95] mb-6">
+          <span class="hero-word" style="animation-delay:.1s">Make</span>
+          <span class="hero-word" style="animation-delay:.2s">moments</span><br/>
+          <span class="hero-word italic font-light text-ink-400" style="animation-delay:.35s">last</span>
+          <span class="hero-word" style="animation-delay:.5s">forever.</span>
+        </h1>
+        <p class="text-[17px] sm:text-[19px] text-ink-500 leading-relaxed max-w-xl mx-auto mb-10 reveal" data-delay="300">
+          웹캠으로 찍거나 사진을 올려서 30초 안에<br/>
+          나만의 포토스트립을 만들어보세요.
+        </p>
+        <div class="flex justify-center gap-3 flex-wrap reveal" data-delay="400">
+          <button id="enter-btn" class="btn-arrow group inline-flex items-center gap-3 bg-ink-900 text-white px-7 py-4 rounded-full text-[15px] font-medium hover:bg-mocha transition">
+            시작하기
+            <svg class="w-4 h-4 arrow" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+          </button>
+          <a href="#how" class="nav-anchor inline-flex items-center gap-2 px-7 py-4 rounded-full text-[15px] font-medium text-ink-700 hover:bg-ink-50 transition">사용법 보기</a>
+        </div>
+        <p class="mt-6 mono text-[11px] uppercase tracking-widest text-ink-400 reveal" data-delay="500">Free · No signup</p>
+      </div>
+
+      <!-- Marquee strip -->
+      <div class="border-y border-ink-100 py-5 marquee-pause overflow-hidden bg-warm/40">
+        <div class="marquee">
+          <div class="flex gap-12 items-center text-ink-400 vintage text-3xl whitespace-nowrap">
+            <span>Momentique</span><span class="text-[18px] mono">●</span>
+            <span>네 컷의 순간</span><span class="text-[18px] mono">●</span>
+            <span>Make moments last</span><span class="text-[18px] mono">●</span>
+            <span class="italic">A pocket photobooth</span><span class="text-[18px] mono">●</span>
+            <span>한 장의 추억</span><span class="text-[18px] mono">●</span>
+            <span>Momentique</span><span class="text-[18px] mono">●</span>
+          </div>
+          <div class="flex gap-12 items-center text-ink-400 vintage text-3xl whitespace-nowrap" aria-hidden="true">
+            <span>Momentique</span><span class="text-[18px] mono">●</span>
+            <span>네 컷의 순간</span><span class="text-[18px] mono">●</span>
+            <span>Make moments last</span><span class="text-[18px] mono">●</span>
+            <span class="italic">A pocket photobooth</span><span class="text-[18px] mono">●</span>
+            <span>한 장의 추억</span><span class="text-[18px] mono">●</span>
+            <span>Momentique</span><span class="text-[18px] mono">●</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1b. FEATURED STRIPS -->
+    <section class="max-w-6xl mx-auto px-6 py-24 lg:py-32">
+      <div class="flex items-baseline justify-between mb-8 reveal">
+        <h2 class="display text-3xl sm:text-4xl font-semibold tracking-tight">최근 작품</h2>
+        <p class="mono text-[11px] uppercase tracking-widest text-ink-400">User showcase</p>
+      </div>
+      <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-3">
+        <div class="aspect-[1/3] rounded-md p-1.5 grid grid-rows-4 gap-1 reveal" style="background:#3d2820"><div class="bg-taupe rounded-sm"></div><div class="bg-taupe rounded-sm"></div><div class="bg-taupe rounded-sm"></div><div class="bg-taupe rounded-sm"></div></div>
+        <div class="aspect-[1/3] rounded-md p-1.5 grid grid-rows-4 gap-1 reveal" data-delay="100" style="background:#1d1d1f"><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div></div>
+        <div class="aspect-[1/3] rounded-md p-1.5 grid grid-rows-4 gap-1 reveal" data-delay="200" style="background:#f5e9d4"><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div></div>
+        <div class="aspect-square rounded-md p-1.5 grid grid-cols-2 grid-rows-2 gap-1 reveal" data-delay="300" style="background:#3d2820"><div class="bg-taupe rounded-sm"></div><div class="bg-taupe rounded-sm"></div><div class="bg-taupe rounded-sm"></div><div class="bg-taupe rounded-sm"></div></div>
+        <div class="aspect-[1/3] rounded-md p-1.5 grid grid-rows-4 gap-1 reveal" data-delay="400" style="background:#e8e3f5"><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div></div>
+        <div class="aspect-square rounded-md p-1.5 grid grid-cols-2 grid-rows-2 gap-1 reveal hidden lg:grid" data-delay="500" style="background:#1f3a5a"><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div></div>
+        <div class="aspect-[1/3] rounded-md p-1.5 grid grid-rows-4 gap-1 reveal hidden lg:grid" data-delay="500" style="background:#1d1d1f"><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div><div class="bg-ink-200 rounded-sm"></div></div>
+      </div>
+    </section>
+
+    <!-- 1c. ABOUT (소개) -->
+    <section id="about" class="bg-warm">
+      <div class="max-w-6xl mx-auto px-6 py-24 lg:py-32">
+        <div class="grid lg:grid-cols-12 gap-12 lg:gap-16">
+          <div class="lg:col-span-4 reveal">
+            <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-4">— About</p>
+            <h2 class="display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-tight">우리는<br/>순간을 모읍니다.</h2>
+          </div>
+          <div class="lg:col-span-7 lg:col-start-6 space-y-6 text-[16px] sm:text-[17px] text-ink-700 leading-relaxed reveal" data-delay="200">
+            <p>
+              모멘티크(Momentique)는 사진관도, 인스타 필터도, 또 하나의 SNS도 아닙니다.
+              오래된 포토부스의 따뜻함을 디지털 안으로 옮겨놓은, 작고 단단한 도구예요.
+            </p>
+            <p>
+              한 번에 네 컷. 30초 안의 인화. 손에 쥘 수 있는 한 장의 스트립.
+              우리가 사랑한 그 형식 그대로, 누구나 어디서든 만들 수 있도록 만들었습니다.
+            </p>
+            <p class="text-ink-500">
+              사진은 언제나 당신의 브라우저에만 머무릅니다. 우리는 어떤 데이터도 수집하지 않아요.
+            </p>
+            <div class="pt-6 grid grid-cols-3 gap-4 mono text-[12px] uppercase tracking-widest">
+              <div>
+                <p class="display text-3xl font-semibold normal-case tracking-tight text-ink-900">∞</p>
+                <p class="text-ink-500 mt-1">무료</p>
+              </div>
+              <div>
+                <p class="display text-3xl font-semibold normal-case tracking-tight text-ink-900">0초</p>
+                <p class="text-ink-500 mt-1">가입 시간</p>
+              </div>
+              <div>
+                <p class="display text-3xl font-semibold normal-case tracking-tight text-ink-900">10+</p>
+                <p class="text-ink-500 mt-1">프레임</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1d. HOW IT WORKS -->
+    <section id="how">
+      <div class="max-w-6xl mx-auto px-6 py-24 lg:py-32">
+        <div class="mb-12 reveal">
+          <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-4">— How it works</p>
+          <h2 class="display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-tight">세 단계, 30초.</h2>
+        </div>
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="reveal p-7 rounded-3xl border border-ink-100 hover:border-ink-900 transition">
+            <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mb-6">01</p>
+            <h3 class="display text-2xl font-semibold mb-2">모드 선택</h3>
+            <p class="text-[14px] text-ink-500 leading-relaxed">웹캠으로 직접 찍거나, 갤러리의 사진 4장을 올려요.</p>
+          </div>
+          <div class="reveal p-7 rounded-3xl border border-ink-100 hover:border-ink-900 transition" data-delay="100">
+            <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mb-6">02</p>
+            <h3 class="display text-2xl font-semibold mb-2">스타일 커스텀</h3>
+            <p class="text-[14px] text-ink-500 leading-relaxed">프레임, 색상, 레이아웃, 브랜드 텍스트까지 자유롭게.</p>
+          </div>
+          <div class="reveal p-7 rounded-3xl border border-ink-100 hover:border-ink-900 transition" data-delay="200">
+            <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mb-6">03</p>
+            <h3 class="display text-2xl font-semibold mb-2">저장 · 공유</h3>
+            <p class="text-[14px] text-ink-500 leading-relaxed">고화질 PNG로 저장, 인스타 / 틱톡 / X로 한 번에 공유.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1e. FAQ -->
+    <section id="faq" class="bg-warm">
+      <div class="max-w-4xl mx-auto px-6 py-24 lg:py-32">
+        <div class="mb-12 reveal">
+          <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-4">— FAQ</p>
+          <h2 class="display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-tight">자주 묻는 질문</h2>
+        </div>
+
+        <div class="divide-y divide-ink-200/70 border-y border-ink-200/70">
+          <details class="faq group py-6 reveal">
+            <summary class="flex items-center justify-between gap-4">
+              <span class="display text-[17px] sm:text-[19px] font-medium pr-4">사진은 서버에 저장되나요?</span>
+              <span class="faq-icon shrink-0 w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center">
+                <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-body pt-4 pb-2 text-[15px] text-ink-700 leading-relaxed">
+              아니요. 모든 사진 처리는 당신의 브라우저 안에서만 이루어지고, Momentique는 어떤 이미지도 서버로 전송하거나 저장하지 않아요. 새로고침하면 모두 사라집니다.
+            </div>
+          </details>
+
+          <details class="faq group py-6 reveal">
+            <summary class="flex items-center justify-between gap-4">
+              <span class="display text-[17px] sm:text-[19px] font-medium pr-4">결과물을 상업적으로 사용해도 되나요?</span>
+              <span class="faq-icon shrink-0 w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center">
+                <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-body pt-4 pb-2 text-[15px] text-ink-700 leading-relaxed">
+              개인 SNS 공유는 자유롭게 가능합니다. 비즈니스 / 광고 / 인쇄 판매처럼 상업적 용도라면 별도 라이선스가 필요해요. 문의 섹션에서 연락 부탁드립니다.
+            </div>
+          </details>
+
+          <details class="faq group py-6 reveal">
+            <summary class="flex items-center justify-between gap-4">
+              <span class="display text-[17px] sm:text-[19px] font-medium pr-4">모바일에서도 사용할 수 있나요?</span>
+              <span class="faq-icon shrink-0 w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center">
+                <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-body pt-4 pb-2 text-[15px] text-ink-700 leading-relaxed">
+              네, iOS Safari · Android Chrome 모두 정상 동작합니다. 사파리에서는 "홈 화면에 추가"로 앱처럼 띄워둘 수 있어요.
+            </div>
+          </details>
+
+          <details class="faq group py-6 reveal">
+            <summary class="flex items-center justify-between gap-4">
+              <span class="display text-[17px] sm:text-[19px] font-medium pr-4">웹캠이 작동하지 않아요.</span>
+              <span class="faq-icon shrink-0 w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center">
+                <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-body pt-4 pb-2 text-[15px] text-ink-700 leading-relaxed">
+              브라우저 주소창의 카메라 권한이 차단돼 있는지 확인해주세요. 그래도 안 되면 [업로드 모드]에서 사진 4장을 직접 올려서 만드실 수 있어요.
+            </div>
+          </details>
+
+          <details class="faq group py-6 reveal">
+            <summary class="flex items-center justify-between gap-4">
+              <span class="display text-[17px] sm:text-[19px] font-medium pr-4">앱으로도 만들 계획인가요?</span>
+              <span class="faq-icon shrink-0 w-7 h-7 rounded-full border border-ink-200 flex items-center justify-center">
+                <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-body pt-4 pb-2 text-[15px] text-ink-700 leading-relaxed">
+              지금 사이트가 PWA(웹앱)로 동작하기 때문에 사파리에서 "홈 화면에 추가"하면 앱처럼 쓸 수 있어요. 정식 iOS / Android 앱은 검토 중입니다.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1f. CONTACT -->
+    <section id="contact" class="relative overflow-hidden">
+      <div class="max-w-6xl mx-auto px-6 py-24 lg:py-32">
+        <div class="grid lg:grid-cols-12 gap-12 lg:gap-16 items-end">
+          <div class="lg:col-span-7 reveal">
+            <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-4">— Contact</p>
+            <h2 class="display text-5xl sm:text-7xl lg:text-8xl font-semibold leading-[0.95] mb-8">
+              연락 주세요.<br/>
+              <span class="italic font-light text-ink-400">우린 듣고 있어요.</span>
+            </h2>
+            <div class="flex flex-wrap gap-3">
+              <a href="mailto:hello@momentique.com" class="btn-arrow inline-flex items-center gap-3 bg-ink-900 text-white px-6 py-3.5 rounded-full text-[14px] font-medium hover:bg-mocha transition">
+                hello@momentique.com
+                <svg class="w-4 h-4 arrow" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+              </a>
+              <a href="#" class="inline-flex items-center gap-2 bg-white border border-ink-200 px-6 py-3.5 rounded-full text-[14px] font-medium text-ink-900 hover:bg-ink-50 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+                @momentique
+              </a>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 lg:col-start-9 reveal" data-delay="200">
+            <div class="space-y-5">
+              <div>
+                <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mb-2">Press · Partnerships</p>
+                <p class="text-[15px]">press@momentique.com</p>
+              </div>
+              <div>
+                <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mb-2">Studio</p>
+                <p class="text-[15px]">서울특별시 성동구<br/>By appointment only</p>
+              </div>
+              <div>
+                <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mb-2">Hours</p>
+                <p class="text-[15px]">언제든 — 사이트는 24시간 열려 있어요</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="border-t border-ink-100">
+      <div class="max-w-6xl mx-auto px-6 py-10 grid sm:grid-cols-3 gap-6 items-end">
+        <div>
+          <p class="vintage text-2xl">Momentique</p>
+          <p class="mono text-[11px] uppercase tracking-widest text-ink-400 mt-2">Make moments last</p>
+        </div>
+        <div class="flex sm:justify-center gap-5 mono text-[11px] uppercase tracking-widest text-ink-500">
+          <a href="#" class="hover:text-ink-900">개인정보</a>
+          <a href="#" class="hover:text-ink-900">이용약관</a>
+          <a href="#faq" class="nav-anchor hover:text-ink-900">FAQ</a>
+        </div>
+        <p class="sm:text-right text-[12px] text-ink-400">© 2026 Momentique</p>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ╔════ 2. MODE SELECT ════════════════════════════════════ -->
+  <section id="screen-mode" class="screen">
+    <div class="max-w-3xl mx-auto px-6 pt-20 pb-20 text-center">
+      <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-4 reveal">— Step 1</p>
+      <h2 class="display text-4xl sm:text-5xl lg:text-6xl font-bold mb-3 tracking-tight reveal" data-delay="100">어떻게 시작할까요?</h2>
+      <p class="text-[16px] text-ink-500 mb-12 reveal" data-delay="200">두 가지 방법 중에서 선택하세요.</p>
+
+      <div class="grid sm:grid-cols-2 gap-4 reveal" data-delay="300">
+        <button id="mode-camera" class="mode-card p-7 group">
+          <div class="icon-wrap inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-ink-900 text-white mb-5">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8a2 2 0 012-2h2.5l1.5-2h6l1.5 2H19a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <h3 class="display text-2xl font-semibold mb-1.5">촬영 모드</h3>
+          <p class="text-[14px] text-ink-500 leading-relaxed mb-5">웹캠으로 지금 4컷을 자동 촬영합니다.</p>
+          <p class="text-[13px] text-ink-900 font-medium inline-flex items-center gap-1 group-hover:translate-x-1 transition">
+            바로 촬영 <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+          </p>
+        </button>
+        <button id="mode-upload" class="mode-card p-7 group">
+          <div class="icon-wrap inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-ink-50 text-ink-900 mb-5 border border-ink-100">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="9" cy="10" r="1.5" fill="currentColor"/></svg>
+          </div>
+          <h3 class="display text-2xl font-semibold mb-1.5">업로드 모드</h3>
+          <p class="text-[14px] text-ink-500 leading-relaxed mb-5">가지고 있는 사진 4장을 직접 골라서 잘라 넣습니다.</p>
+          <p class="text-[13px] text-ink-900 font-medium inline-flex items-center gap-1 group-hover:translate-x-1 transition">
+            사진 올리기 <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+          </p>
+        </button>
+      </div>
+
+      <button id="mode-back" class="mt-10 mono text-[11px] uppercase tracking-widest text-ink-500 hover:text-ink-900 transition">← 처음으로</button>
+    </div>
+  </section>
+
+  <!-- ╔════ 3a. BOOTH ═════════════════════════════════════════ -->
+  <section id="screen-booth" class="screen">
+    <div class="max-w-6xl mx-auto px-6 pt-10 pb-16">
+      <div class="text-center mb-8">
+        <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-2">— Step 2 · Camera</p>
+        <h2 class="display text-3xl sm:text-4xl font-bold tracking-tight">촬영 모드</h2>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-8">
+        <div class="lg:col-span-2">
+          <div class="relative aspect-[4/3] rounded-3xl overflow-hidden bg-ink-900 hairline">
+            <video id="video" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover"></video>
+            <div id="cam-fallback" class="absolute inset-0 hidden flex-col items-center justify-center bg-ink-900 text-white p-8 text-center">
+              <svg class="w-10 h-10 mb-4 text-ink-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8a2 2 0 012-2h2.5l1.5-2h6l1.5 2H19a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/><circle cx="12" cy="13" r="4"/></svg>
+              <p class="display text-xl font-semibold mb-2">카메라 권한이 필요해요</p>
+              <p class="text-[13px] text-ink-400 max-w-sm leading-relaxed mb-5">브라우저에서 카메라를 허용하거나 업로드 모드로 사진을 올려주세요.</p>
+              <div class="flex gap-2">
+                <button id="retry-cam" class="bg-white text-ink-900 px-4 py-2 rounded-full text-[13px] font-medium hover:bg-ink-100 transition">다시 시도</button>
+                <button id="goto-upload" class="bg-ink-700 text-white px-4 py-2 rounded-full text-[13px] font-medium hover:bg-ink-500 transition">업로드 모드</button>
+              </div>
+            </div>
+            <div class="absolute top-4 left-4 flex items-center gap-2 text-white text-[11px]">
+              <span class="w-1.5 h-1.5 rounded-full bg-red-500 pulse"></span>
+              <span class="mono uppercase tracking-widest">LIVE</span>
+            </div>
+            <div class="pointer-events-none absolute inset-6">
+              <div class="absolute top-0 left-0 w-6 h-6 border-t border-l border-white/40"></div>
+              <div class="absolute top-0 right-0 w-6 h-6 border-t border-r border-white/40"></div>
+              <div class="absolute bottom-0 left-0 w-6 h-6 border-b border-l border-white/40"></div>
+              <div class="absolute bottom-0 right-0 w-6 h-6 border-b border-r border-white/40"></div>
+            </div>
+            <div id="countdown-overlay" class="absolute inset-0 hidden items-center justify-center bg-black/30 backdrop-blur-sm">
+              <span id="countdown-num" class="countdown">3</span>
+            </div>
+            <div id="shot-badge" class="absolute bottom-4 left-4 hidden bg-white/95 px-3 py-1.5 rounded-full text-[12px] font-medium tabular-nums">
+              <span id="shot-current">1</span> / 4
+            </div>
+          </div>
+
+          <div class="mt-7 grid sm:grid-cols-3 gap-5 items-center">
+            <div class="flex justify-center sm:justify-start">
+              <div class="segmented filter-seg">
+                <div class="indicator"></div>
+                <button class="segment active" data-mode="color">컬러</button>
+                <button class="segment" data-mode="bw">흑백</button>
+              </div>
+            </div>
+            <div class="flex justify-center">
+              <button id="shoot-btn" class="shoot-btn" aria-label="촬영"></button>
+            </div>
+            <div class="hidden sm:block text-right mono text-[11px] uppercase tracking-widest text-ink-400">Space · Enter</div>
+          </div>
+
+          <div class="mt-8 grid sm:grid-cols-3 gap-2.5">
+            <div class="p-4 rounded-2xl bg-card"><p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-1">01</p><p class="text-[14px] font-medium">필터·프레임 선택</p></div>
+            <div class="p-4 rounded-2xl bg-card"><p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-1">02</p><p class="text-[14px] font-medium">레이아웃·색상 커스텀</p></div>
+            <div class="p-4 rounded-2xl bg-card"><p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-1">03</p><p class="text-[14px] font-medium">버튼 누르고 미소</p></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-1 space-y-6">
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Frame</p>
+            <div class="flex items-center gap-2">
+              <button id="frame-prev" class="w-9 h-9 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M13 4l-6 6 6 6"/></svg>
+              </button>
+              <div class="flex-1 flex gap-2 overflow-x-auto no-scrollbar py-2 frame-swatches"></div>
+              <button id="frame-next" class="w-9 h-9 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+              </button>
+            </div>
+            <p class="frame-name text-[13px] mt-2 text-ink-700"></p>
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Layout</p>
+            <div class="segmented layout-seg">
+              <div class="indicator"></div>
+              <button class="segment active" data-layout="strip">세로 4컷</button>
+              <button class="segment" data-layout="grid">2 × 2</button>
+            </div>
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Color</p>
+            <div class="flex flex-wrap gap-2 color-palette"></div>
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Brand</p>
+            <input type="text" class="brand-input w-full px-3 py-2 text-[14px] bg-card border-0 rounded-xl placeholder-ink-400" placeholder="Momentique" maxlength="24" />
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Preview</p>
+            <div class="strip-preview-container mx-auto"></div>
+          </div>
+
+          <div class="text-center pt-2">
+            <button id="cancel-booth" class="mono text-[11px] uppercase tracking-widest text-ink-500 hover:text-ink-900 transition">처음으로</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ╔════ 3b. UPLOAD ════════════════════════════════════════ -->
+  <section id="screen-upload" class="screen">
+    <div class="max-w-6xl mx-auto px-6 pt-10 pb-16">
+      <div class="text-center mb-8">
+        <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-2">— Step 2 · Upload</p>
+        <h2 class="display text-3xl sm:text-4xl font-bold tracking-tight">업로드 모드</h2>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-8">
+        <div class="lg:col-span-2">
+          <div class="bg-subtle rounded-3xl p-7 hairline">
+            <div class="grid grid-cols-2 gap-4 max-w-md mx-auto">
+              <button data-slot="0" class="upload-slot slot relative cursor-pointer hover:border-ink-900">
+                <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                  <svg class="w-6 h-6 text-ink-400" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+                  <span class="text-[12px] text-ink-500">사진 1</span>
+                </div>
+              </button>
+              <button data-slot="1" class="upload-slot slot relative cursor-pointer hover:border-ink-900">
+                <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                  <svg class="w-6 h-6 text-ink-400" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+                  <span class="text-[12px] text-ink-500">사진 2</span>
+                </div>
+              </button>
+              <button data-slot="2" class="upload-slot slot relative cursor-pointer hover:border-ink-900">
+                <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                  <svg class="w-6 h-6 text-ink-400" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+                  <span class="text-[12px] text-ink-500">사진 3</span>
+                </div>
+              </button>
+              <button data-slot="3" class="upload-slot slot relative cursor-pointer hover:border-ink-900">
+                <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                  <svg class="w-6 h-6 text-ink-400" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg>
+                  <span class="text-[12px] text-ink-500">사진 4</span>
+                </div>
+              </button>
+            </div>
+
+            <input type="file" id="upload-file-input" accept="image/*" class="hidden"/>
+
+            <div class="mt-7 flex flex-wrap items-center justify-between gap-4 max-w-md mx-auto">
+              <div class="segmented filter-seg">
+                <div class="indicator"></div>
+                <button class="segment active" data-mode="color">컬러</button>
+                <button class="segment" data-mode="bw">흑백</button>
+              </div>
+              <button id="upload-finish" disabled class="btn-arrow inline-flex items-center gap-2 bg-ink-900 text-white px-6 py-2.5 rounded-full text-[14px] font-medium hover:bg-mocha transition disabled:bg-ink-100 disabled:text-ink-400 disabled:cursor-not-allowed">
+                완성 <svg class="w-3.5 h-3.5 arrow" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-6 grid sm:grid-cols-3 gap-2.5">
+            <div class="p-4 rounded-2xl bg-card"><p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-1">01</p><p class="text-[14px] font-medium">슬롯을 클릭</p></div>
+            <div class="p-4 rounded-2xl bg-card"><p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-1">02</p><p class="text-[14px] font-medium">자르기로 위치 조정</p></div>
+            <div class="p-4 rounded-2xl bg-card"><p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-1">03</p><p class="text-[14px] font-medium">4장 채우면 완성</p></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-1 space-y-6">
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Frame</p>
+            <div class="flex items-center gap-2">
+              <button id="frame-prev-up" class="w-9 h-9 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M13 4l-6 6 6 6"/></svg>
+              </button>
+              <div class="flex-1 flex gap-2 overflow-x-auto no-scrollbar py-2 frame-swatches"></div>
+              <button id="frame-next-up" class="w-9 h-9 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+              </button>
+            </div>
+            <p class="frame-name text-[13px] mt-2 text-ink-700"></p>
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Layout</p>
+            <div class="segmented layout-seg">
+              <div class="indicator"></div>
+              <button class="segment active" data-layout="strip">세로 4컷</button>
+              <button class="segment" data-layout="grid">2 × 2</button>
+            </div>
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Color</p>
+            <div class="flex flex-wrap gap-2 color-palette"></div>
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Brand</p>
+            <input type="text" class="brand-input w-full px-3 py-2 text-[14px] bg-card border-0 rounded-xl placeholder-ink-400" placeholder="Momentique" maxlength="24" />
+          </div>
+
+          <div>
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Preview</p>
+            <div class="strip-preview-container mx-auto"></div>
+          </div>
+
+          <div class="text-center pt-2">
+            <button id="cancel-upload" class="mono text-[11px] uppercase tracking-widest text-ink-500 hover:text-ink-900 transition">처음으로</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ╔════ 4. DELIVERY ═══════════════════════════════════════ -->
+  <section id="screen-delivery" class="screen">
+    <div class="max-w-md mx-auto px-6 pt-20 pb-24 text-center">
+      <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-3">— Step 3</p>
+      <h2 class="display text-4xl sm:text-5xl font-bold tracking-tight mb-2">인화 중</h2>
+      <p class="text-[15px] text-ink-500 mb-12">
+        <span id="delivery-secs" class="tabular-nums font-semibold text-ink-900">3</span>초 후에 완료됩니다.
+      </p>
+
+      <div id="delivery-wrapper" class="relative mx-auto" style="width: 240px;">
+        <div class="relative h-14 mx-auto bg-ink-900 rounded-t-2xl">
+          <div class="absolute top-2.5 left-1/2 -translate-x-1/2 w-32 h-1 rounded-full bg-white/80"></div>
+        </div>
+        <div id="delivery-clip" class="relative overflow-hidden mx-auto" style="width: 110px; height: 290px;">
+          <div id="delivery-strip" class="absolute inset-x-0 top-0 deliver-anim"></div>
+        </div>
+        <div class="h-3 bg-ink-900 rounded-b-2xl"></div>
+      </div>
+
+      <button id="pickup-btn" class="btn-arrow hidden mt-12 inline-flex items-center gap-3 bg-ink-900 text-white px-7 py-3.5 rounded-full text-[15px] font-medium hover:bg-mocha transition">
+        받아가기
+        <svg class="w-4 h-4 arrow" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- ╔════ 5. RESULT ═════════════════════════════════════════ -->
+  <section id="screen-result" class="screen">
+    <div class="max-w-5xl mx-auto px-6 pt-12 pb-24">
+      <div class="text-center mb-12">
+        <p class="mono text-[11px] uppercase tracking-[0.25em] text-ink-500 mb-3">— Done</p>
+        <h2 class="display text-4xl sm:text-5xl font-bold tracking-tight">완성됐어요</h2>
+        <p class="text-[15px] text-ink-500 mt-2">저장하거나 친구에게 공유하세요.</p>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-12 items-start">
+        <div class="lg:col-span-2 flex justify-center">
+          <canvas id="result-canvas" class="rounded-md shadow-[0_20px_60px_-20px_rgba(0,0,0,0.2)]" style="max-width: 100%; height: auto;"></canvas>
+        </div>
+
+        <div class="lg:col-span-1">
+          <div class="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
+            <button id="dl-btn" class="inline-flex items-center justify-center gap-2 bg-ink-900 text-white px-5 py-3.5 rounded-2xl text-[14px] font-medium hover:bg-mocha transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg> 저장
+            </button>
+            <button id="dl-print-btn" class="inline-flex items-center justify-center gap-2 bg-white text-ink-900 border border-ink-900 px-5 py-3.5 rounded-2xl text-[14px] font-medium hover:bg-ink-900 hover:text-white transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="2" width="16" height="20" rx="1.5"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+              4×6 인쇄용
+            </button>
+            <button id="share-btn" class="inline-flex items-center justify-center gap-2 bg-white text-ink-900 border border-ink-200 px-5 py-3.5 rounded-2xl text-[14px] font-medium hover:bg-ink-50 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v14"/></svg> 공유
+            </button>
+            <button id="print-btn" class="inline-flex items-center justify-center gap-2 bg-white text-ink-900 border border-ink-200 px-5 py-3.5 rounded-2xl text-[14px] font-medium hover:bg-ink-50 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg> 프린트
+            </button>
+            <button id="restart-btn" class="inline-flex items-center justify-center gap-2 bg-white text-ink-900 border border-ink-200 px-5 py-3.5 rounded-2xl text-[14px] font-medium hover:bg-ink-50 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1015.5-6.4L23 10M23 4v6h-6"/></svg> 다시
+            </button>
+          </div>
+
+          <div class="mt-8">
+            <p class="mono text-[10px] uppercase tracking-widest text-ink-500 mb-3">Share</p>
+            <div class="flex gap-2">
+              <a href="#" class="w-10 h-10 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition" aria-label="TikTok">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005.8 20.1a6.34 6.34 0 0010.86-4.43V8.69a8.16 8.16 0 004.77 1.52V6.76a4.85 4.85 0 01-1.84-.07z"/></svg>
+              </a>
+              <a href="#" class="w-10 h-10 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition" aria-label="Instagram">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+              </a>
+              <a href="#" class="w-10 h-10 rounded-full bg-card hover:bg-ink-100 flex items-center justify-center transition" aria-label="X">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- CROP MODAL -->
+<div id="crop-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-md w-full p-6 hairline">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="display text-xl font-semibold tracking-tight">사진 자르기</h3>
+        <p class="text-[12px] text-ink-500 mt-0.5">드래그로 위치 조정 · 휠/슬라이더로 확대</p>
+      </div>
+      <span id="crop-slot-num" class="mono text-[11px] uppercase tracking-widest bg-card px-2.5 py-1 rounded-full font-medium">사진 1</span>
+    </div>
+    <div class="crop-viewport" id="crop-viewport">
+      <img id="crop-img" alt=""/>
+      <div class="pointer-events-none absolute inset-3">
+        <div class="absolute top-0 left-0 w-4 h-4 border-t border-l border-white/70"></div>
+        <div class="absolute top-0 right-0 w-4 h-4 border-t border-r border-white/70"></div>
+        <div class="absolute bottom-0 left-0 w-4 h-4 border-b border-l border-white/70"></div>
+        <div class="absolute bottom-0 right-0 w-4 h-4 border-b border-r border-white/70"></div>
+      </div>
+    </div>
+    <div class="mt-4 flex items-center gap-3">
+      <span class="text-[10px] text-ink-400">−</span>
+      <input id="crop-zoom" type="range" min="1" max="3" step="0.01" value="1" class="flex-1"/>
+      <span class="text-[10px] text-ink-400">+</span>
+    </div>
+    <div class="mt-5 flex gap-2 justify-end">
+      <button id="crop-cancel" class="px-5 py-2.5 rounded-full bg-card hover:bg-ink-100 text-ink-900 text-[14px] font-medium transition">취소</button>
+      <button id="crop-confirm" class="px-6 py-2.5 rounded-full bg-ink-900 text-white hover:bg-mocha text-[14px] font-medium transition">자르기</button>
+    </div>
+  </div>
+</div>
+
+<div id="flash" class="flash"></div>
+<canvas id="work-canvas" class="hidden"></canvas>
+<div id="print-area" class="hidden"></div>
+
+<script>
+  // ============================================================
+  //  Momentique
+  // ============================================================
+  const STATE = {
+    screen: 'landing', mode: null,
+    frameIndex: 0, bw: false,
+    photos: [], stream: null, currentSlot: -1,
+    layout: 'strip', customColor: null,
+    brandText: 'Momentique',
+  };
+
+  const FRAMES = [
+    { id: 'paper',      name: 'Paper',      bg: '#ffffff', text: '#1d1d1f' },
+    { id: 'momentique', name: 'Momentique', bg: '#3d2820', text: '#ffffff', vintage: true },
+    { id: 'classic',    name: 'Classic',    bg: '#1d1d1f', text: '#ffffff' },
+    { id: 'cream',      name: 'Cream',      bg: '#f5e9d4', text: '#3a2e1a' },
+    { id: 'sage',       name: 'Sage',       bg: '#dde6dd', text: '#2a3a2a' },
+    { id: 'lavender',   name: 'Lavender',   bg: '#e8e3f5', text: '#3a2e5a' },
+    { id: 'sky',        name: 'Sky',        bg: '#dee9f2', text: '#1f3a5a' },
+    { id: 'sand',       name: 'Sand',       bg: '#ebe1d0', text: '#4a3a20' },
+    { id: 'blush',      name: 'Blush',      bg: '#f5dde0', text: '#5a2a30' },
+    { id: 'navy',       name: 'Midnight',   bg: '#1e2a4a', text: '#cfd6e8' },
+    { id: 'sunset',     name: 'Sunset',     bg: 'linear', text: '#ffffff', gradient: ['#fb923c', '#f472b6'] },
+  ];
+  const COLOR_PRESETS = [
+    '#3d2820', '#1d1d1f', '#5a1f30', '#1f3a5a',
+    '#1f3a25', '#5a3a1f', '#7a4a2a', '#ffffff',
+  ];
+
+  // helpers
+  const $ = (s, p=document) => p.querySelector(s);
+  const $$ = (s, p=document) => p.querySelectorAll(s);
+  function isLightColor(hex) {
+    if (!hex || hex === 'linear') return false;
+    const c = hex.replace('#','');
+    return (parseInt(c.substring(0,2),16)*0.299 + parseInt(c.substring(2,4),16)*0.587 + parseInt(c.substring(4,6),16)*0.114) > 160;
+  }
+  const getActiveFrame = () => FRAMES[STATE.frameIndex];
+  function getActiveBg() {
+    if (STATE.customColor) return STATE.customColor;
+    const f = getActiveFrame();
+    return f.bg === 'linear' ? `linear-gradient(160deg, ${f.gradient[0]}, ${f.gradient[1]})` : f.bg;
+  }
+  function getActiveBgForCanvas(ctx, W, H) {
+    if (STATE.customColor) return STATE.customColor;
+    const f = getActiveFrame();
+    if (f.bg === 'linear') {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, f.gradient[0]); g.addColorStop(1, f.gradient[1]);
+      return g;
+    }
+    return f.bg;
+  }
+  const getActiveTextColor = () => STATE.customColor ? (isLightColor(STATE.customColor) ? '#1d1d1f' : '#ffffff') : getActiveFrame().text;
+  const getBrandText = () => (STATE.brandText && STATE.brandText.trim()) || 'Momentique';
+  const isVintageStyle = () => getActiveFrame().vintage === true;
+
+  // ── Routing ────────────────────────────────────────────
+  function go(name) {
+    $$('.screen').forEach(el => el.classList.remove('active'));
+    $('#screen-' + name).classList.add('active');
+    STATE.screen = name;
+    $('#restart-top').classList.toggle('hidden', name === 'landing');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    requestAnimationFrame(updateAllSegmentedIndicators);
+  }
+
+  // ── Reveal observer ────────────────────────────────────
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('is-visible')), { threshold: .1 });
+  $$('.reveal').forEach(el => io.observe(el));
+
+  // ── Smooth scroll nav + cross-screen ──────────────────
+  $$('.nav-anchor').forEach(a => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = a.dataset.anchor || a.getAttribute('href').replace('#','');
+      if (STATE.screen !== 'landing') {
+        go('landing');
+        setTimeout(() => {
+          const el = document.getElementById(target);
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      } else {
+        const el = document.getElementById(target);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+  });
+  $$('.nav-go-home').forEach(a => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (STATE.screen !== 'landing') go('landing');
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // ── Mode card mouse glow ──────────────────────────────
+  $$('.mode-card').forEach(card => {
+    card.addEventListener('mousemove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  // ── Frame swatches ─────────────────────────────────────
+  function renderSwatches() {
+    $$('.frame-swatches').forEach(wrap => {
+      wrap.innerHTML = '';
+      FRAMES.forEach((f, i) => {
+        const b = document.createElement('button');
+        b.className = 'swatch' + (i === STATE.frameIndex ? ' active' : '');
+        if (f.bg === 'linear') b.style.background = `linear-gradient(160deg, ${f.gradient[0]}, ${f.gradient[1]})`;
+        else b.style.background = f.bg;
+        if (f.vintage) {
+          const lbl = document.createElement('span');
+          lbl.className = 'swatch-label vintage';
+          lbl.style.color = f.text;
+          lbl.textContent = 'M';
+          b.appendChild(lbl);
+        }
+        b.title = f.name;
+        b.addEventListener('click', () => setFrame(i));
+        wrap.appendChild(b);
+      });
+    });
+    syncFrameNames();
+  }
+  const syncFrameNames = () => $$('.frame-name').forEach(el => el.textContent = getActiveFrame().name);
+
+  function setFrame(i) {
+    STATE.frameIndex = (i + FRAMES.length) % FRAMES.length;
+    STATE.customColor = null;
+    $$('.frame-swatches .swatch').forEach((s, idx) => s.classList.toggle('active', (idx % FRAMES.length) === STATE.frameIndex));
+    syncFrameNames();
+    renderColorPalette();
+    renderAllPreviews();
+  }
+  $('#frame-prev').addEventListener('click', () => setFrame(STATE.frameIndex - 1));
+  $('#frame-next').addEventListener('click', () => setFrame(STATE.frameIndex + 1));
+  $('#frame-prev-up').addEventListener('click', () => setFrame(STATE.frameIndex - 1));
+  $('#frame-next-up').addEventListener('click', () => setFrame(STATE.frameIndex + 1));
+
+  // ── Color palette ──────────────────────────────────────
+  function renderColorPalette() {
+    $$('.color-palette').forEach(wrap => {
+      wrap.innerHTML = '';
+      COLOR_PRESETS.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'color-chip' + (STATE.customColor === c ? ' active' : '');
+        b.style.background = c; b.title = c;
+        b.addEventListener('click', () => setCustomColor(c));
+        wrap.appendChild(b);
+      });
+      const picker = document.createElement('label');
+      picker.className = 'color-picker-btn';
+      picker.title = '직접 선택';
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = STATE.customColor || (getActiveFrame().bg === 'linear' ? '#3d2820' : getActiveFrame().bg);
+      input.addEventListener('input', e => setCustomColor(e.target.value));
+      picker.appendChild(input);
+      wrap.appendChild(picker);
+      const reset = document.createElement('button');
+      reset.className = 'color-chip flex items-center justify-center text-[10px] text-ink-500';
+      reset.style.background = '#fff';
+      reset.style.borderStyle = 'dashed';
+      reset.innerHTML = '↺'; reset.title = '초기화';
+      reset.addEventListener('click', () => setCustomColor(null));
+      wrap.appendChild(reset);
+    });
+  }
+  function setCustomColor(c) {
+    STATE.customColor = c;
+    renderColorPalette();
+    renderAllPreviews();
+  }
+
+  // ── Brand input ────────────────────────────────────────
+  $$('.brand-input').forEach(input => {
+    input.addEventListener('input', e => {
+      STATE.brandText = e.target.value;
+      $$('.brand-input').forEach(i2 => { if (i2 !== e.target) i2.value = e.target.value; });
+      renderAllPreviews();
+    });
+  });
+
+  // ── Layout segmented ──────────────────────────────────
+  function setupLayoutSegmented() {
+    $$('.layout-seg .segment').forEach(s => {
+      s.addEventListener('click', () => {
+        STATE.layout = s.dataset.layout;
+        $$('.layout-seg .segment').forEach(s2 => s2.classList.toggle('active', s2.dataset.layout === STATE.layout));
+        updateAllSegmentedIndicators();
+        renderAllPreviews();
+      });
+    });
+  }
+  function setupFilterSegmented() {
+    $$('.filter-seg .segment').forEach(s => {
+      s.addEventListener('click', () => {
+        const mode = s.dataset.mode;
+        STATE.bw = (mode === 'bw');
+        $$('.filter-seg .segment').forEach(s2 => s2.classList.toggle('active', s2.dataset.mode === mode));
+        updateAllSegmentedIndicators();
+        applyBwToAll();
+      });
+    });
+  }
+  function updateAllSegmentedIndicators() {
+    $$('.segmented').forEach(s => {
+      const a = s.querySelector('.segment.active');
+      const ind = s.querySelector('.indicator');
+      if (a && ind) {
+        const sR = s.getBoundingClientRect();
+        const aR = a.getBoundingClientRect();
+        ind.style.left = (aR.left - sR.left) + 'px';
+        ind.style.width = aR.width + 'px';
+      }
+    });
+  }
+  setupLayoutSegmented();
+  setupFilterSegmented();
+  window.addEventListener('resize', updateAllSegmentedIndicators);
+
+  function applyBwToAll() {
+    const v = $('#video');
+    if (v) v.classList.toggle('grayscale-on', STATE.bw);
+    $$('#screen-upload .upload-slot img').forEach(img => img.classList.toggle('grayscale-on', STATE.bw));
+    renderAllPreviews();
+    if (STATE.screen === 'result') renderResult();
+  }
+
+  // ── Preview rendering ─────────────────────────────────
+  function renderAllPreviews() { $$('.strip-preview-container').forEach(c => renderStripPreview(c)); }
+  function renderStripPreview(container) {
+    container.innerHTML = '';
+    const f = getActiveFrame();
+    const bg = getActiveBg();
+    const textColor = getActiveTextColor();
+    const brand = getBrandText();
+    const useVintage = isVintageStyle();
+    const wrap = document.createElement('div');
+    wrap.style.background = bg;
+    wrap.style.borderRadius = '6px';
+    wrap.style.padding = '10px';
+    wrap.style.margin = '0 auto';
+    wrap.style.width = STATE.layout === 'strip' ? '170px' : '210px';
+
+    if (STATE.layout === 'grid') {
+      const grid = document.createElement('div');
+      grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:5px';
+      for (let i = 0; i < 4; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'strip-thumb' + (STATE.photos[i] ? '' : ' empty');
+        if (STATE.photos[i]) {
+          const img = document.createElement('img');
+          img.src = STATE.photos[i];
+          if (STATE.bw) img.classList.add('grayscale-on');
+          slot.appendChild(img);
+        }
+        grid.appendChild(slot);
+      }
+      wrap.appendChild(grid);
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'strip-thumb' + (STATE.photos[i] ? '' : ' empty');
+        slot.style.marginBottom = i < 3 ? '5px' : '0';
+        if (STATE.photos[i]) {
+          const img = document.createElement('img');
+          img.src = STATE.photos[i];
+          if (STATE.bw) img.classList.add('grayscale-on');
+          slot.appendChild(img);
+        }
+        wrap.appendChild(slot);
+      }
+    }
+
+    const footer = document.createElement('div');
+    footer.style.cssText = `text-align:center;color:${textColor};margin-top:8px;`;
+    if (useVintage) footer.style.cssText += `font-family:'Smokum','Rye',serif;font-size:15px;letter-spacing:0.05em;`;
+    else footer.style.cssText += `font-family:'Pretendard',sans-serif;font-size:10px;font-weight:600;letter-spacing:0.1em;`;
+    footer.textContent = brand;
+    wrap.appendChild(footer);
+    container.appendChild(wrap);
+  }
+
+  // ── Camera ─────────────────────────────────────────────
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      STATE.stream = stream;
+      const v = $('#video');
+      v.srcObject = stream;
+      v.classList.toggle('grayscale-on', STATE.bw);
+      $('#cam-fallback').style.display = 'none';
+      v.style.display = 'block';
+      return true;
+    } catch (err) {
+      console.warn('Camera failed:', err);
+      $('#video').style.display = 'none';
+      $('#cam-fallback').style.display = 'flex';
+      return false;
+    }
+  }
+  function stopCamera() { if (STATE.stream) { STATE.stream.getTracks().forEach(t => t.stop()); STATE.stream = null; } }
+  $('#retry-cam').addEventListener('click', startCamera);
+  $('#goto-upload').addEventListener('click', () => { stopCamera(); enterUploadMode(); });
+
+  // ── Capture ───────────────────────────────────────────
+  function flash() { const f = $('#flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 90); }
+  function captureFrame() {
+    const v = $('#video');
+    const c = $('#work-canvas');
+    const W = 800, H = 600;
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
+    const vw = v.videoWidth || 1280, vh = v.videoHeight || 960;
+    const ar = vw / vh, target = 4/3;
+    let sx, sy, sw, sh;
+    if (ar > target) { sh = vh; sw = sh * target; sx = (vw - sw) / 2; sy = 0; }
+    else { sw = vw; sh = sw / target; sx = 0; sy = (vh - sh) / 2; }
+    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
+    ctx.restore(); flash();
+    return c.toDataURL('image/jpeg', 0.92);
+  }
+  function showCountdown(n) {
+    return new Promise(res => {
+      const overlay = $('#countdown-overlay');
+      const num = $('#countdown-num');
+      let cur = n;
+      overlay.style.display = 'flex'; num.textContent = cur;
+      num.style.animation = 'none'; num.offsetHeight; num.style.animation = '';
+      const tick = () => {
+        cur--;
+        if (cur <= 0) { overlay.style.display = 'none'; res(); return; }
+        num.textContent = cur;
+        num.style.animation = 'none'; num.offsetHeight; num.style.animation = '';
+        setTimeout(tick, 900);
+      };
+      setTimeout(tick, 900);
+    });
+  }
+  async function runShootSequence() {
+    if (!STATE.stream) { alert('카메라가 켜지지 않았어요. 권한을 확인하거나 업로드 모드를 이용해 주세요.'); return; }
+    const shootBtn = $('#shoot-btn');
+    shootBtn.disabled = true;
+    $('#shot-badge').style.display = 'block';
+    STATE.photos = []; renderAllPreviews();
+    for (let i = 0; i < 4; i++) {
+      $('#shot-current').textContent = i + 1;
+      await showCountdown(3);
+      const data = captureFrame();
+      STATE.photos.push(data);
+      renderAllPreviews();
+      if (i < 3) await new Promise(r => setTimeout(r, 700));
+    }
+    $('#shot-badge').style.display = 'none';
+    shootBtn.disabled = false;
+    enterDelivery();
+  }
+
+  // ── Upload ─────────────────────────────────────────────
+  function enterUploadMode() {
+    STATE.mode = 'upload';
+    STATE.photos = [null, null, null, null];
+    updateUploadSlotUI(); updateUploadFinishBtn();
+    renderAllPreviews(); go('upload');
+  }
+  function updateUploadSlotUI() {
+    $$('#screen-upload .upload-slot').forEach((slot, i) => {
+      const photo = STATE.photos[i];
+      if (photo) {
+        slot.innerHTML = ''; slot.classList.add('filled');
+        const img = document.createElement('img');
+        img.src = photo;
+        if (STATE.bw) img.classList.add('grayscale-on');
+        slot.appendChild(img);
+      } else {
+        slot.classList.remove('filled');
+        slot.innerHTML = `<div class="absolute inset-0 flex flex-col items-center justify-center gap-1"><svg class="w-6 h-6 text-ink-400" viewBox="0 0 20 20" fill="currentColor"><path d="M10 4v12M4 10h12"/></svg><span class="text-[12px] text-ink-500">사진 ${i+1}</span></div>`;
+      }
+    });
+  }
+  function updateUploadFinishBtn() {
+    const ok = STATE.photos.filter(Boolean).length === 4;
+    $('#upload-finish').disabled = !ok;
+  }
+  $$('#screen-upload .upload-slot').forEach(btn => {
+    btn.addEventListener('click', () => {
+      STATE.currentSlot = parseInt(btn.dataset.slot, 10);
+      $('#upload-file-input').click();
+    });
+  });
+  $('#upload-file-input').addEventListener('change', e => {
+    const file = e.target.files[0]; if (!file) return;
+    openCropModal(file, STATE.currentSlot);
+    e.target.value = '';
+  });
+  $('#upload-finish').addEventListener('click', enterDelivery);
+  $('#cancel-upload').addEventListener('click', restart);
+
+  // ── Crop ──────────────────────────────────────────────
+  const cropState = { img: null, natW: 0, natH: 0, vw: 0, vh: 0, scale: 1, minScale: 1, x: 0, y: 0, dragging: false, lastX: 0, lastY: 0, slotIndex: -1 };
+  function openCropModal(file, slotIndex) {
+    cropState.slotIndex = slotIndex;
+    $('#crop-slot-num').textContent = `사진 ${slotIndex + 1}`;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        cropState.img = img;
+        cropState.natW = img.naturalWidth;
+        cropState.natH = img.naturalHeight;
+        $('#crop-modal').classList.remove('hidden');
+        requestAnimationFrame(() => {
+          const vp = $('#crop-viewport');
+          cropState.vw = vp.clientWidth;
+          cropState.vh = vp.clientHeight;
+          cropState.minScale = Math.max(cropState.vw / cropState.natW, cropState.vh / cropState.natH);
+          cropState.scale = cropState.minScale;
+          cropState.x = (cropState.vw - cropState.natW * cropState.scale) / 2;
+          cropState.y = (cropState.vh - cropState.natH * cropState.scale) / 2;
+          const z = $('#crop-zoom');
+          z.min = cropState.minScale; z.max = cropState.minScale * 4; z.value = cropState.minScale;
+          z.step = (cropState.minScale * 3) / 100;
+          $('#crop-img').src = e.target.result;
+          applyCropTransform();
+        });
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function clampCrop() {
+    const iw = cropState.natW * cropState.scale;
+    const ih = cropState.natH * cropState.scale;
+    cropState.x = Math.min(0, Math.max(cropState.vw - iw, cropState.x));
+    cropState.y = Math.min(0, Math.max(cropState.vh - ih, cropState.y));
+  }
+  function applyCropTransform() {
+    clampCrop();
+    $('#crop-img').style.transform = `translate(${cropState.x}px, ${cropState.y}px) scale(${cropState.scale})`;
+  }
+  function setupCropDrag() {
+    const vp = $('#crop-viewport');
+    const onDown = e => { cropState.dragging = true; const p = getEventPoint(e); cropState.lastX = p.x; cropState.lastY = p.y; };
+    const onMove = e => {
+      if (!cropState.dragging) return;
+      const p = getEventPoint(e);
+      cropState.x += p.x - cropState.lastX; cropState.y += p.y - cropState.lastY;
+      cropState.lastX = p.x; cropState.lastY = p.y;
+      applyCropTransform();
+    };
+    const onUp = () => { cropState.dragging = false; };
+    vp.addEventListener('mousedown', onDown);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    vp.addEventListener('touchstart', onDown, { passive: true });
+    window.addEventListener('touchmove', onMove, { passive: true });
+    window.addEventListener('touchend', onUp);
+    vp.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
+      const newScale = Math.max(cropState.minScale, Math.min(cropState.minScale * 4, cropState.scale * factor));
+      const cx = cropState.vw / 2, cy = cropState.vh / 2;
+      cropState.x = cx - ((cx - cropState.x) / cropState.scale) * newScale;
+      cropState.y = cy - ((cy - cropState.y) / cropState.scale) * newScale;
+      cropState.scale = newScale;
+      $('#crop-zoom').value = newScale;
+      applyCropTransform();
+    });
+  }
+  function getEventPoint(e) { return e.touches && e.touches[0] ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : { x: e.clientX, y: e.clientY }; }
+  $('#crop-zoom').addEventListener('input', e => {
+    const newScale = parseFloat(e.target.value);
+    const cx = cropState.vw / 2, cy = cropState.vh / 2;
+    cropState.x = cx - ((cx - cropState.x) / cropState.scale) * newScale;
+    cropState.y = cy - ((cy - cropState.y) / cropState.scale) * newScale;
+    cropState.scale = newScale;
+    applyCropTransform();
+  });
+  $('#crop-cancel').addEventListener('click', () => $('#crop-modal').classList.add('hidden'));
+  $('#crop-confirm').addEventListener('click', () => {
+    const sx = -cropState.x / cropState.scale;
+    const sy = -cropState.y / cropState.scale;
+    const sw = cropState.vw / cropState.scale;
+    const sh = cropState.vh / cropState.scale;
+    const c = document.createElement('canvas');
+    c.width = 800; c.height = 600;
+    c.getContext('2d').drawImage(cropState.img, sx, sy, sw, sh, 0, 0, 800, 600);
+    STATE.photos[cropState.slotIndex] = c.toDataURL('image/jpeg', 0.92);
+    $('#crop-modal').classList.add('hidden');
+    updateUploadSlotUI(); updateUploadFinishBtn(); renderAllPreviews();
+  });
+  setupCropDrag();
+
+  // ── Delivery ──────────────────────────────────────────
+  function enterDelivery() {
+    if (STATE.mode === 'upload' && STATE.photos.filter(Boolean).length !== 4) return;
+    go('delivery');
+    const target = $('#delivery-strip');
+    const clip = $('#delivery-clip');
+    target.innerHTML = '';
+    target.style.background = getActiveBg();
+    target.style.padding = '5px';
+    target.style.borderRadius = '4px';
+    const useVintage = isVintageStyle();
+    const textColor = getActiveTextColor();
+    const brand = getBrandText();
+
+    if (STATE.layout === 'grid') {
+      clip.style.width = '160px'; clip.style.height = '180px';
+      const grid = document.createElement('div');
+      grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px';
+      STATE.photos.forEach(src => {
+        if (!src) return;
+        const slot = document.createElement('div');
+        slot.style.cssText = 'aspect-ratio:4/3;background:#1a1a18;border-radius:2px;overflow:hidden';
+        const img = document.createElement('img');
+        img.src = src;
+        if (STATE.bw) img.classList.add('grayscale-on');
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+        slot.appendChild(img); grid.appendChild(slot);
+      });
+      target.appendChild(grid);
+    } else {
+      clip.style.width = '110px'; clip.style.height = '290px';
+      STATE.photos.forEach(src => {
+        if (!src) return;
+        const slot = document.createElement('div');
+        slot.style.cssText = 'aspect-ratio:4/3;background:#1a1a18;border-radius:2px;overflow:hidden;margin-bottom:3px';
+        const img = document.createElement('img');
+        img.src = src;
+        if (STATE.bw) img.classList.add('grayscale-on');
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+        slot.appendChild(img); target.appendChild(slot);
+      });
+    }
+
+    const footer = document.createElement('p');
+    if (useVintage) footer.style.cssText = `text-align:center;font-family:'Smokum',serif;font-size:11px;letter-spacing:1px;color:${textColor};margin-top:4px`;
+    else footer.style.cssText = `text-align:center;font-size:6px;letter-spacing:1.5px;font-weight:600;color:${textColor};margin-top:3px`;
+    footer.textContent = brand;
+    target.appendChild(footer);
+
+    let secs = 3;
+    $('#delivery-secs').textContent = secs;
+    $('#pickup-btn').classList.add('hidden');
+    const intv = setInterval(() => {
+      secs--;
+      if (secs <= 0) {
+        clearInterval(intv);
+        $('#delivery-secs').textContent = 0;
+        $('#pickup-btn').classList.remove('hidden');
+      } else $('#delivery-secs').textContent = secs;
+    }, 900);
+    stopCamera();
+  }
+
+  $('#pickup-btn').addEventListener('click', () => { renderResult(); go('result'); });
+
+  // ── Result ────────────────────────────────────────────
+  async function renderResult() {
+    const canvas = $('#result-canvas');
+    const useVintage = isVintageStyle();
+    const textColor = getActiveTextColor();
+    const brand = getBrandText();
+
+    if (STATE.layout === 'grid') {
+      const W = 700, padding = 26, photoGap = 14;
+      const photoW = (W - padding * 2 - photoGap) / 2;
+      const photoH = photoW * 0.75;
+      const headerH = 8;
+      const footerH = useVintage ? 90 : 80;
+      const H = headerH + padding + (photoH * 2) + photoGap + padding + footerH;
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = getActiveBgForCanvas(ctx, W, H);
+      ctx.fillRect(0, 0, W, H);
+
+      let startY = headerH + padding;
+      for (let i = 0; i < 4; i++) {
+        if (!STATE.photos[i]) continue;
+        const img = await loadImg(STATE.photos[i]);
+        const col = i % 2, row = Math.floor(i / 2);
+        const x = padding + col * (photoW + photoGap);
+        const y = startY + row * (photoH + photoGap);
+        ctx.fillStyle = '#1a1a18';
+        ctx.fillRect(x - 2, y - 2, photoW + 4, photoH + 4);
+        ctx.save();
+        if (STATE.bw) ctx.filter = 'grayscale(1) contrast(1.05)';
+        ctx.drawImage(img, x, y, photoW, photoH);
+        ctx.restore();
+      }
+      ctx.fillStyle = textColor; ctx.textAlign = 'center';
+      if (useVintage) {
+        ctx.font = '400 38px "Smokum","Rye",serif';
+        ctx.fillText(brand, W/2, H - footerH/2 + 8);
+      } else {
+        ctx.font = '600 16px "Pretendard",-apple-system,sans-serif';
+        ctx.fillText(brand, W/2, H - footerH/2);
+        const date = new Date();
+        const dateStr = `${date.getFullYear()}.${String(date.getMonth()+1).padStart(2,'0')}.${String(date.getDate()).padStart(2,'0')}`;
+        ctx.font = '400 12px "Pretendard",sans-serif';
+        ctx.globalAlpha = 0.7;
+        ctx.fillText(dateStr, W/2, H - footerH/2 + 22);
+        ctx.globalAlpha = 1;
+      }
+      canvas.style.maxWidth = '460px';
+    } else {
+      // Strip: exact 600×1800 (1:3 aspect) — 2 strips fit 4×6 print perfectly
+      const W = 600, H = 1800;
+      const padding = 30;
+      const topMargin = 40;
+      const bottomMargin = 110;
+      const photoGap = 18;
+      const photoW = W - padding * 2;                                          // 540
+      const photoH = (H - topMargin - bottomMargin - photoGap * 3) / 4;        // 399
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = getActiveBgForCanvas(ctx, W, H);
+      ctx.fillRect(0, 0, W, H);
+
+      if (!useVintage) {
+        ctx.fillStyle = textColor;
+        ctx.font = '600 14px "Pretendard",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.globalAlpha = 0.6;
+        ctx.fillText('● ● ●', W/2, 26);
+        ctx.globalAlpha = 1;
+      }
+
+      let y = topMargin;
+      for (let i = 0; i < STATE.photos.length; i++) {
+        if (!STATE.photos[i]) continue;
+        const img = await loadImg(STATE.photos[i]);
+        ctx.fillStyle = '#1a1a18';
+        ctx.fillRect(padding - 2, y - 2, photoW + 4, photoH + 4);
+        ctx.save();
+        if (STATE.bw) ctx.filter = 'grayscale(1) contrast(1.05)';
+        ctx.drawImage(img, padding, y, photoW, photoH);
+        ctx.restore();
+        y += photoH + photoGap;
+      }
+
+      ctx.fillStyle = textColor; ctx.textAlign = 'center';
+      const footerCenterY = H - bottomMargin / 2;
+      if (useVintage) {
+        ctx.font = '400 56px "Smokum","Rye",serif';
+        ctx.fillText(brand, W/2, footerCenterY + 20);
+      } else {
+        ctx.font = '600 16px "Pretendard",sans-serif';
+        ctx.fillText(brand, W/2, footerCenterY - 4);
+        const date = new Date();
+        const dateStr = `${date.getFullYear()}.${String(date.getMonth()+1).padStart(2,'0')}.${String(date.getDate()).padStart(2,'0')}`;
+        ctx.font = '400 12px "Pretendard",sans-serif';
+        ctx.globalAlpha = 0.7;
+        ctx.fillText(dateStr, W/2, footerCenterY + 18);
+        ctx.globalAlpha = 1;
+      }
+      canvas.style.maxWidth = '300px';
+    }
+  }
+
+  // Render 4×6 print canvas (1200×1800 px @ 300 DPI portrait)
+  async function render4x6Print() {
+    // Make sure result-canvas reflects current state
+    await renderResult();
+    const sourceCanvas = $('#result-canvas');
+
+    const PW = 1200, PH = 1800;
+    const print = document.createElement('canvas');
+    print.width = PW; print.height = PH;
+    const ctx = print.getContext('2d');
+
+    // Always white background for clean print
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, PW, PH);
+
+    if (STATE.layout === 'strip') {
+      // Source is exactly 600×1800 → place 2 copies side-by-side
+      ctx.drawImage(sourceCanvas, 0, 0, 600, 1800);
+      ctx.drawImage(sourceCanvas, 600, 0, 600, 1800);
+    } else {
+      // Grid: scale up & center on 1200×1800 with white margins
+      const sw = sourceCanvas.width;
+      const sh = sourceCanvas.height;
+      const maxW = 1080;   // 60px white margin each side
+      const maxH = 1620;   // 90px white margin top/bottom
+      const scale = Math.min(maxW / sw, maxH / sh);
+      const drawW = sw * scale;
+      const drawH = sh * scale;
+      const x = (PW - drawW) / 2;
+      const y = (PH - drawH) / 2;
+      ctx.drawImage(sourceCanvas, x, y, drawW, drawH);
+    }
+    return print;
+  }
+  function loadImg(src) {
+    return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = src; });
+  }
+
+  // ── Action buttons ────────────────────────────────────
+  $('#dl-btn').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = `momentique-${Date.now()}.png`;
+    link.href = $('#result-canvas').toDataURL('image/png');
+    link.click();
+  });
+
+  $('#dl-print-btn').addEventListener('click', async () => {
+    const btn = $('#dl-print-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '생성 중...';
+    try {
+      const printCanvas = await render4x6Print();
+      const link = document.createElement('a');
+      link.download = `momentique-4x6-${Date.now()}.png`;
+      link.href = printCanvas.toDataURL('image/png');
+      link.click();
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  });
+  $('#share-btn').addEventListener('click', async () => {
+    const canvas = $('#result-canvas');
+    canvas.toBlob(async (blob) => {
+      const file = new File([blob], 'momentique.png', { type: 'image/png' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Momentique', text: 'Momentique에서 만들었어요' }); } catch (e) {}
+      } else {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          alert('이미지가 클립보드에 복사됐어요.');
+        } catch (e) { $('#dl-btn').click(); }
+      }
+    }, 'image/png');
+  });
+  $('#print-btn').addEventListener('click', () => {
+    const canvas = $('#result-canvas');
+    const w = window.open('', '_blank');
+    w.document.write(`<html><head><title>Momentique</title><style>body{margin:0;display:flex;justify-content:center;align-items:flex-start;background:#fff;padding:20px}img{max-height:95vh;height:auto}</style></head><body><img src="${canvas.toDataURL('image/png')}"/></body></html>`);
+    w.document.close();
+    w.onload = () => w.print();
+  });
+  $('#restart-btn').addEventListener('click', restart);
+  $('#restart-top').addEventListener('click', restart);
+  $('#cancel-booth').addEventListener('click', restart);
+  $('#mode-back').addEventListener('click', () => go('landing'));
+  function restart() {
+    stopCamera();
+    STATE.photos = []; STATE.mode = null;
+    renderAllPreviews();
+    go('landing');
+  }
+
+  // ── Entry handlers ────────────────────────────────────
+  $('#enter-btn').addEventListener('click', () => go('mode'));
+  $('#mode-camera').addEventListener('click', async () => {
+    STATE.mode = 'camera'; STATE.photos = [];
+    go('booth');
+    renderSwatches(); renderColorPalette(); renderAllPreviews();
+    await startCamera();
+  });
+  $('#mode-upload').addEventListener('click', () => {
+    enterUploadMode();
+    renderSwatches(); renderColorPalette();
+  });
+  $('#shoot-btn').addEventListener('click', runShootSequence);
+
+  document.addEventListener('keydown', e => {
+    if (STATE.screen === 'booth') {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); runShootSequence(); }
+      if (e.key === 'ArrowLeft') setFrame(STATE.frameIndex - 1);
+      if (e.key === 'ArrowRight') setFrame(STATE.frameIndex + 1);
+    }
+    if (STATE.screen === 'upload') {
+      if (e.key === 'ArrowLeft') setFrame(STATE.frameIndex - 1);
+      if (e.key === 'ArrowRight') setFrame(STATE.frameIndex + 1);
+    }
+  });
+
+  // initial
+  renderSwatches();
+  renderColorPalette();
+  renderAllPreviews();
+  setTimeout(updateAllSegmentedIndicators, 50);
+</script>
+</body>
+</html>

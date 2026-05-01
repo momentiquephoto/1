@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QR Maker — Momentique</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Smokum&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+  html, body { background: #fbfbfd; }
+  body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: #1d1d1f;
+    letter-spacing: -0.011em;
+  }
+  .display { font-family: 'Pretendard', -apple-system, 'SF Pro Display', 'Inter', sans-serif; letter-spacing: -0.035em; }
+  .mono { font-family: 'JetBrains Mono', 'SF Mono', monospace; letter-spacing: 0; }
+  .vintage { font-family: 'Smokum', serif; letter-spacing: 0.02em; }
+
+  input[type="text"], input[type="url"] {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+  }
+  input:focus, textarea:focus { outline: 2px solid #1d1d1f; outline-offset: -1px; }
+
+  .swatch {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 1.5px solid #e8e8ed;
+    transition: transform .15s, border-color .15s;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .swatch:hover { transform: scale(1.08); }
+  .swatch.active { border-color: #1d1d1f; border-width: 2.5px; }
+  .swatch.active::after {
+    content: ''; position: absolute; inset: 4px;
+    border-radius: 50%; border: 2px solid #ffffff;
+  }
+
+  .qr-frame {
+    background: white;
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.15);
+    border-radius: 12px;
+    padding: 32px;
+    display: inline-block;
+    transition: transform .3s ease;
+  }
+  .qr-frame:hover { transform: translateY(-2px); }
+</style>
+</head>
+<body class="min-h-screen">
+
+<header class="border-b border-ink-100 bg-white/80 backdrop-blur-xl sticky top-0 z-10">
+  <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="vintage text-[18px]">Momentique</span>
+      <span class="mono text-[10px] uppercase tracking-widest text-gray-400 ml-2">QR Maker</span>
+    </div>
+    <a href="index.html" class="mono text-[11px] uppercase tracking-widest text-gray-500 hover:text-gray-900 transition">← 사이트로</a>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-6 py-16">
+
+  <div class="mb-12 text-center">
+    <p class="mono text-[11px] uppercase tracking-[0.25em] text-gray-500 mb-3">— QR Generator</p>
+    <h1 class="display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-3">QR 코드 만들기</h1>
+    <p class="text-[15px] text-gray-500">URL을 입력하면 인쇄용 고해상도 QR 코드가 만들어져요.</p>
+  </div>
+
+  <div class="grid lg:grid-cols-5 gap-10 lg:gap-14 items-start">
+
+    <!-- Controls -->
+    <div class="lg:col-span-2 space-y-6">
+
+      <div>
+        <label class="block mono text-[10px] uppercase tracking-widest text-gray-500 mb-2">URL</label>
+        <input id="url-input" type="url" placeholder="https://momentique.netlify.app"
+          class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl"
+          value="https://momentique.netlify.app" />
+      </div>
+
+      <div>
+        <label class="block mono text-[10px] uppercase tracking-widest text-gray-500 mb-2">하단 텍스트 (선택)</label>
+        <input id="caption-input" type="text" placeholder="Scan me · Momentique"
+          class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-[14px]"
+          value="Scan to capture · Momentique" />
+      </div>
+
+      <div>
+        <label class="block mono text-[10px] uppercase tracking-widest text-gray-500 mb-3">색상</label>
+        <div class="flex gap-3 flex-wrap" id="color-swatches">
+          <button class="swatch active" data-color="#1d1d1f" style="background:#1d1d1f"></button>
+          <button class="swatch" data-color="#3d2820" style="background:#3d2820"></button>
+          <button class="swatch" data-color="#5a1f30" style="background:#5a1f30"></button>
+          <button class="swatch" data-color="#1f3a5a" style="background:#1f3a5a"></button>
+          <button class="swatch" data-color="#1f3a25" style="background:#1f3a25"></button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block mono text-[10px] uppercase tracking-widest text-gray-500 mb-2">캡션 폰트</label>
+        <div class="flex gap-2">
+          <button class="font-btn px-4 py-2 text-[13px] rounded-full bg-white border border-gray-200 hover:border-gray-900 transition" data-font="vintage">Vintage</button>
+          <button class="font-btn px-4 py-2 text-[13px] rounded-full bg-gray-900 text-white border border-gray-900 transition" data-font="sans">Sans</button>
+          <button class="font-btn px-4 py-2 text-[13px] rounded-full bg-white border border-gray-200 hover:border-gray-900 transition" data-font="mono">Mono</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block mono text-[10px] uppercase tracking-widest text-gray-500 mb-2">크기</label>
+        <div class="flex items-center gap-3">
+          <input id="size-input" type="range" min="400" max="2000" step="100" value="1200"
+            class="flex-1" />
+          <span id="size-label" class="mono text-[12px] tabular-nums w-20 text-right">1200 px</span>
+        </div>
+        <p class="mono text-[10px] text-gray-400 mt-1.5">인쇄용 권장: 1200~2000 px</p>
+      </div>
+
+      <div class="pt-4 grid grid-cols-2 gap-2.5">
+        <button id="dl-png-btn" class="inline-flex items-center justify-center gap-2 bg-gray-900 text-white px-5 py-3 rounded-2xl text-[14px] font-medium hover:bg-gray-700 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+          PNG 저장
+        </button>
+        <button id="dl-poster-btn" class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 border border-gray-200 px-5 py-3 rounded-2xl text-[14px] font-medium hover:border-gray-900 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h6"/></svg>
+          포스터 저장
+        </button>
+      </div>
+
+      <p class="mono text-[10px] text-gray-400">PNG: QR 단독 · 포스터: A4 비율로 캡션 포함</p>
+    </div>
+
+    <!-- Preview -->
+    <div class="lg:col-span-3 flex flex-col items-center justify-center">
+      <div class="qr-frame">
+        <canvas id="qr-canvas" width="300" height="300"></canvas>
+        <p id="caption-preview" class="mt-5 text-center vintage text-2xl text-gray-900">Scan to capture · Momentique</p>
+      </div>
+      <p class="mono text-[10px] uppercase tracking-widest text-gray-400 mt-6" id="status">실시간 미리보기</p>
+    </div>
+
+  </div>
+</main>
+
+<footer class="border-t border-gray-100 mt-20">
+  <div class="max-w-5xl mx-auto px-6 py-8 flex flex-wrap justify-between items-center gap-3 text-[12px] text-gray-500">
+    <p>© 2026 Momentique · QR Maker</p>
+    <p class="mono text-[10px] uppercase tracking-widest">Print friendly</p>
+  </div>
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+
+const STATE = {
+  url: 'https://momentique.netlify.app',
+  caption: 'Scan to capture · Momentique',
+  color: '#1d1d1f',
+  font: 'sans',
+  size: 1200,
+};
+
+const fontMap = {
+  vintage: { family: "'Smokum', serif", size: 28, weight: 400 },
+  sans:    { family: "'Pretendard', -apple-system, sans-serif", size: 16, weight: 600 },
+  mono:    { family: "'JetBrains Mono', monospace", size: 13, weight: 500 },
+};
+
+// Render preview QR
+async function renderPreview() {
+  const canvas = $('#qr-canvas');
+  try {
+    await QRCode.toCanvas(canvas, STATE.url || ' ', {
+      width: 300,
+      margin: 1,
+      color: { dark: STATE.color, light: '#ffffff' },
+      errorCorrectionLevel: 'H',
+    });
+  } catch (e) {
+    console.warn('QR render failed:', e);
+  }
+  // Update caption preview
+  const cap = $('#caption-preview');
+  cap.textContent = STATE.caption || '';
+  cap.style.color = STATE.color;
+  if (STATE.font === 'vintage') {
+    cap.className = 'mt-5 text-center vintage text-2xl';
+    cap.style.color = STATE.color;
+  } else if (STATE.font === 'mono') {
+    cap.className = 'mt-5 text-center mono text-[11px] uppercase tracking-widest';
+    cap.style.color = STATE.color;
+  } else {
+    cap.className = 'mt-5 text-center text-[14px] font-semibold';
+    cap.style.color = STATE.color;
+  }
+}
+
+// Inputs
+$('#url-input').addEventListener('input', e => { STATE.url = e.target.value; renderPreview(); });
+$('#caption-input').addEventListener('input', e => { STATE.caption = e.target.value; renderPreview(); });
+$('#size-input').addEventListener('input', e => {
+  STATE.size = parseInt(e.target.value, 10);
+  $('#size-label').textContent = STATE.size + ' px';
+});
+
+// Color swatches
+document.querySelectorAll('#color-swatches .swatch').forEach(s => {
+  s.addEventListener('click', () => {
+    document.querySelectorAll('#color-swatches .swatch').forEach(x => x.classList.remove('active'));
+    s.classList.add('active');
+    STATE.color = s.dataset.color;
+    renderPreview();
+  });
+});
+
+// Font buttons
+document.querySelectorAll('.font-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.font-btn').forEach(x => {
+      x.classList.remove('bg-gray-900', 'text-white', 'border-gray-900');
+      x.classList.add('bg-white', 'border-gray-200');
+    });
+    b.classList.add('bg-gray-900', 'text-white', 'border-gray-900');
+    b.classList.remove('bg-white', 'border-gray-200');
+    STATE.font = b.dataset.font;
+    renderPreview();
+  });
+});
+
+// Generate high-res QR-only PNG
+async function makeQrPng(size) {
+  const canvas = document.createElement('canvas');
+  await QRCode.toCanvas(canvas, STATE.url || ' ', {
+    width: size,
+    margin: 2,
+    color: { dark: STATE.color, light: '#ffffff' },
+    errorCorrectionLevel: 'H',
+  });
+  return canvas;
+}
+
+// Download QR PNG (just the code, with white margin)
+$('#dl-png-btn').addEventListener('click', async () => {
+  const btn = $('#dl-png-btn');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '생성 중...';
+  try {
+    const c = await makeQrPng(STATE.size);
+    const link = document.createElement('a');
+    link.download = `momentique-qr-${Date.now()}.png`;
+    link.href = c.toDataURL('image/png');
+    link.click();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+
+// Download poster (A4 portrait ratio with QR + caption)
+$('#dl-poster-btn').addEventListener('click', async () => {
+  const btn = $('#dl-poster-btn');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '생성 중...';
+  try {
+    // A4 @ 300 DPI: 2480×3508
+    const PW = 2480, PH = 3508;
+    const poster = document.createElement('canvas');
+    poster.width = PW; poster.height = PH;
+    const ctx = poster.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, PW, PH);
+
+    // QR centered, 60% of width
+    const qrSize = Math.floor(PW * 0.6);
+    const qrCanvas = await makeQrPng(qrSize);
+    const qx = (PW - qrSize) / 2;
+    const qy = PH * 0.28;
+    ctx.drawImage(qrCanvas, qx, qy);
+
+    // Top label
+    ctx.fillStyle = STATE.color;
+    ctx.textAlign = 'center';
+    ctx.font = '500 60px "JetBrains Mono", monospace';
+    ctx.globalAlpha = 0.7;
+    ctx.fillText('— SCAN ME', PW/2, PH * 0.18);
+    ctx.globalAlpha = 1;
+
+    // Brand name (vintage) top
+    ctx.font = '400 200px "Smokum", serif';
+    ctx.fillText('Momentique', PW/2, PH * 0.16 - 80);
+
+    // Caption below QR
+    if (STATE.caption) {
+      const cy = qy + qrSize + 200;
+      if (STATE.font === 'vintage') {
+        ctx.font = '400 110px "Smokum", serif';
+      } else if (STATE.font === 'mono') {
+        ctx.font = '500 60px "JetBrains Mono", monospace';
+      } else {
+        ctx.font = '600 80px "Pretendard", sans-serif';
+      }
+      ctx.fillStyle = STATE.color;
+      ctx.fillText(STATE.caption, PW/2, cy);
+    }
+
+    // URL micro at bottom
+    ctx.fillStyle = '#86868b';
+    ctx.font = '400 36px "JetBrains Mono", monospace';
+    ctx.fillText(STATE.url, PW/2, PH - 200);
+
+    const link = document.createElement('a');
+    link.download = `momentique-poster-${Date.now()}.png`;
+    link.href = poster.toDataURL('image/png');
+    link.click();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+
+// Wait for fonts then initial render
+document.fonts.ready.then(() => renderPreview());
+renderPreview();
+</script>
+</body>
+</html>
